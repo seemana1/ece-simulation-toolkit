@@ -6,7 +6,7 @@ from scipy.signal import butter, sosfiltfilt
 from scipy.fft import rfft, rfftfreq
 
 
-def analyze_csv(input_path: str, fs: float, cutoff_hz: float, output_png: str) -> None:
+def analyze_csv(input_path: str, fs: float, cutoff_hz: float, output_png: str) -> dict:
     df = pd.read_csv(input_path)
     if "time_s" not in df.columns or "voltage_V" not in df.columns:
         raise ValueError("CSV must contain 'time_s' and 'voltage_V' columns.")
@@ -24,13 +24,14 @@ def analyze_csv(input_path: str, fs: float, cutoff_hz: float, output_png: str) -
     yf_raw = np.abs(rfft(v_raw)) * (2.0 / n)
     yf_filt = np.abs(rfft(v_filt)) * (2.0 / n)
 
-    # Estimate SNR improvement (treating removed high-frequency content as noise)
-    sig_power = np.mean(v_filt ** 2)
-    noise_power = np.mean((v_raw - v_filt) ** 2)
-    snr_db = 10.0 * np.log10(sig_power / max(noise_power, 1e-12))
+    # Estimate SNR improvement
+    sig_power = float(np.mean(v_filt ** 2))
+    noise_power = float(np.mean((v_raw - v_filt) ** 2))
+    snr_db = float(10.0 * np.log10(sig_power / max(noise_power, 1e-12)))
+    rms_v = float(np.sqrt(sig_power))
 
     print(f"File: {input_path} | Samples: {n} | Cutoff: {cutoff_hz} Hz")
-    print(f"Filtered RMS Voltage: {np.sqrt(sig_power):.3f} V | Estimated SNR: {snr_db:.2f} dB")
+    print(f"Filtered RMS Voltage: {rms_v:.3f} V | Estimated SNR: {snr_db:.2f} dB")
 
     # Plot Time & Frequency Comparison
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6))
@@ -53,7 +54,10 @@ def analyze_csv(input_path: str, fs: float, cutoff_hz: float, output_png: str) -
 
     plt.tight_layout()
     plt.savefig(output_png, dpi=150)
+    plt.close(fig)
     print(f"Saved diagnostic report to: {output_png}")
+
+    return {"rms_v": rms_v, "snr_db": snr_db, "samples": n}
 
 
 def main() -> None:
